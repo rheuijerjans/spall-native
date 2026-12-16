@@ -391,7 +391,7 @@ load_pdb :: proc(trace: ^Trace, section_buffer: []u8, pdb_buffer: []u8, bucket: 
 								panic("Out of Memory!\n")
 							}
 
-							add_line_info(bucket, line_addr + u64(line.offset), u64(line_num), interned_name)
+							add_line_info(bucket, bucket.base_address + line_addr + u64(line.offset), u64(line_num), interned_name)
 
 							cur_offset += size_of(PDB_Line)
 						}
