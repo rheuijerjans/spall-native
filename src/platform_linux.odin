@@ -2,7 +2,6 @@
 package main
 
 import "core:c"
-import "core:sys/unix"
 import "core:os"
 import "core:fmt"
 import "core:strings"
@@ -57,37 +56,29 @@ text_cursor: xlib.Cursor
 
 open_file_dialog :: proc() -> (string, bool) {
 	buffer := [4096]u8{}
-	fds := [2]os.Handle{}
-	ret := unix.sys_pipe2(raw_data(&fds), 0)
+	read_end, write_end, pipe_err := os.pipe()
+	if pipe_err != nil {
+		return "", false
+	}
+	defer os.close(read_end)
 
-	pid, err := os.fork()
-	if err != os.ERROR_NONE {
+	process, err := os.process_start({
+		command = {"zenity", "--file-selection"},
+		stdout  = write_end,
+		stderr  = os.stderr,
+	})
+	os.close(write_end)
+	if err != nil {
 		fmt.printf("Spall uses Zenity for file dialogs! Please install Zenity or launch your trace via the command line, ex: spall <trace>\n")
-		unix.sys_close(int(fds[0]))
-		unix.sys_close(int(fds[1]))
 		return "", false
 	}
 
-	if pid == 0 {
-		unix.sys_dup2(int(fds[1]), 1)
-		unix.sys_close(int(fds[1]))
-		unix.sys_close(int(fds[0]))
-		os.execvp("zenity", []string{"--file-selection"})
-		os.exit(1)
-	}
-	unix.sys_close(int(fds[1]))
-
-	for {
-		ret_bytes := unix.sys_read(int(fds[0]), raw_data(buffer[:]), len(buffer))
-		if ret_bytes > 0 {
-			unix.sys_close(int(fds[0]))
-			return strings.clone_from_bytes(buffer[:ret_bytes-1]), true
-		} else {
-			break
-		}
+	ret_bytes, _ := os.read(read_end, buffer[:])
+	_, _ = os.process_wait(process)
+	if ret_bytes > 0 {
+		return strings.clone_from_bytes(buffer[:ret_bytes-1]), true
 	}
 
-	unix.sys_close(int(fds[0]))
 	return "", false
 }
 
