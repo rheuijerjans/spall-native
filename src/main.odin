@@ -189,6 +189,8 @@ Cmd_Options :: struct {
 	sample_args: string `args:name=sample-args" usage:"Sets sample args"`,
 	exe_path: string `args:"name=exe-path" usage:"Overrides exe path for trace files"`,
 	pdb_path: string `args:"name=pdb-path" usage:"Overrides pdb path for trace files"`,
+	export: string `args:"name=export" usage:"Writes performance data as text files to this directory and exits, without opening a window"`,
+	export_top: int `args:"name=export-top" usage:"Sets how many rows to export per file (default 40)"`,
 }
 
 main :: proc() {
@@ -204,6 +206,10 @@ main :: proc() {
 	}
 
 	flags.parse_or_exit(&opt, os.args, .Unix)
+	if opt.export != "" && opt.file == "" {
+		fmt.eprintf("--export needs a trace file, ex: spall <trace> --export=<directory>\n")
+		os.exit(1)
+	}
 
 	ui_state := UIState{
 		post_loading = true,
@@ -256,6 +262,14 @@ main :: proc() {
 	loader_init(&loader, thread_count)
 	trace := new(Trace)
 	init_trace(trace)
+
+	if opt.export != "" {
+		load_trace(&loader, trace, &ui_state, start_trace)
+		loader_wait(&loader)
+		ok := trace.event_count > 0 && export_trace(trace, opt.export, opt.export_top)
+		loader_destroy(&loader)
+		os.exit(ok ? 0 : 1)
+	}
 
 	if opt.terminal_mode {
 		if !load_trace(&loader, trace, &ui_state, start_trace) {
