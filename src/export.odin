@@ -5,7 +5,7 @@ import "core:os"
 import "core:slice"
 import "core:strings"
 
-// Headless text export, see AGENT_EXPORT.md
+// Headless text export, see README.md
 // Every file has a fixed maximum number of rows, so output size doesn't grow with the size of the trace
 
 EXPORT_DEFAULT_TOP      :: 40
